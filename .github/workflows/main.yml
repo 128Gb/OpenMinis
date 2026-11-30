@@ -1,0 +1,58 @@
+name: Build OpenMinis iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app || true
+
+      - name: Inspect project schemes
+        working-directory: src/ios
+        run: xcodebuild -list -project Minis.xcodeproj
+
+      - name: Resolve Swift Package dependencies
+        working-directory: src/ios
+        run: xcodebuild -resolvePackageDependencies -project Minis.xcodeproj
+
+      - name: Build unsigned .app
+        working-directory: src/ios
+        run: |
+          SCHEME=$(xcodebuild -list -project Minis.xcodeproj | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
+          echo "Using scheme: $SCHEME"
+          xcodebuild build \
+            -project Minis.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package into unsigned IPA
+        working-directory: src/ios
+        run: |
+          mkdir -p build/Payload
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "Found app: $APP_PATH"
+          cp -r "$APP_PATH" build/Payload/
+          cd build
+          zip -qry OpenMinis-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenMinis-unsigned-ipa
+          path: src/ios/build/OpenMinis-unsigned.ipa
