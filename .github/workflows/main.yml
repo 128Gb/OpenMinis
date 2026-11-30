@@ -13,8 +13,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.2.app || true
+      - name: Check Xcode and SDKs
+        run: |
+          xcode-select -p
+          xcodebuild -showsdks
 
       - name: Inspect project schemes
         working-directory: src/ios
@@ -27,11 +29,9 @@ jobs:
       - name: Build unsigned .app
         working-directory: src/ios
         run: |
-          SCHEME=$(xcodebuild -list -project Minis.xcodeproj | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
-          echo "Using scheme: $SCHEME"
           xcodebuild build \
             -project Minis.xcodeproj \
-            -scheme "$SCHEME" \
+            -scheme Minis \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
